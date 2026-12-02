@@ -1,6 +1,6 @@
 # HKD FX Calculator — Mobile App / PWA
 
-這是一個可安裝到 iPhone、iPad 或 Android 主畫面的 Progressive Web App（PWA）。
+這是一個可安裝到 iPhone、iPad 或 Android 主畫面的 Progressive Web App（PWA）。支援 HKD 對 JPY、KRW、USD、TWD、RMB、AUD 及 EUR 的換算。
 
 ## 使用方法
 

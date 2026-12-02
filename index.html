@@ -293,8 +293,8 @@
                 <!-- Row 5: 0 (2 cols), ., All 5 Rates Drawer Trigger -->
                 <button onclick="pressDigit('0')" class="key-btn h-full col-span-2 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">0</button>
                 <button onclick="pressDecimal()" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-2xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">.</button>
-                <button onclick="openOverviewModal()" aria-label="Open all 5 rates list" class="key-btn h-full rounded-xl bg-slate-900 text-white text-[11px] font-semibold hover:bg-slate-800 active:bg-slate-700 flex flex-col items-center justify-center leading-tight transition">
-                    <span>ALL 5</span>
+                <button onclick="openOverviewModal()" aria-label="Open all 7 rates list" class="key-btn h-full rounded-xl bg-slate-900 text-white text-[11px] font-semibold hover:bg-slate-800 active:bg-slate-700 flex flex-col items-center justify-center leading-tight transition">
+                    <span>ALL 7</span>
                     <span>RATES</span>
                 </button>
             </div>
@@ -468,7 +468,9 @@
             KRW: { code: 'KRW', name: 'Korean Won (KOW)',  symbol: '₩',   flag: '🇰🇷', decimals: 0 },
             USD: { code: 'USD', name: 'US Dollar',         symbol: '$',   flag: '🇺🇸', decimals: 2 },
             TWD: { code: 'TWD', name: 'New Taiwan Dollar', symbol: 'NT$', flag: '🇹🇼', decimals: 1 },
-            RMB: { code: 'RMB', name: 'Chinese Yuan (CNY)',symbol: '¥',   flag: '🇨🇳', decimals: 2 }
+            RMB: { code: 'RMB', name: 'Chinese Yuan (CNY)',symbol: '¥',   flag: '🇨🇳', decimals: 2 },
+            AUD: { code: 'AUD', name: 'Australian Dollar',   symbol: 'A$',  flag: '🇦🇺', decimals: 2 },
+            EUR: { code: 'EUR', name: 'Euro',                symbol: '€',   flag: '🇪🇺', decimals: 2 }
         };
 
         // Baseline rates as of December 2, 2026 (1 HKD = X Target)
@@ -477,10 +479,12 @@
             KRW: 169.1489,
             USD: 0.127588,
             TWD: 4.2071,
-            RMB: 0.8502
+            RMB: 0.8502,
+            AUD: 0.1950,
+            EUR: 0.1180
         };
 
-        const TARGET_LIST = ['JPY', 'KRW', 'USD', 'TWD', 'RMB'];
+        const TARGET_LIST = ['JPY', 'KRW', 'USD', 'TWD', 'RMB', 'AUD', 'EUR'];
 
         // Application State
         const state = {
@@ -1076,7 +1080,9 @@
                         KRW: data.rates.KRW || BASELINE_RATES_DEC_2_2026.KRW,
                         USD: data.rates.USD || BASELINE_RATES_DEC_2_2026.USD,
                         TWD: data.rates.TWD || BASELINE_RATES_DEC_2_2026.TWD,
-                        RMB: data.rates.CNY || BASELINE_RATES_DEC_2_2026.RMB
+                        RMB: data.rates.CNY || BASELINE_RATES_DEC_2_2026.RMB,
+                        AUD: data.rates.AUD || BASELINE_RATES_DEC_2_2026.AUD,
+                        EUR: data.rates.EUR || BASELINE_RATES_DEC_2_2026.EUR
                     };
                     const now = new Date();
                     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
