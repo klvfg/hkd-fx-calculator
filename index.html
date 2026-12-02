@@ -1202,6 +1202,9 @@
 
         window.onload = function () {
             render();
+            // Refresh rates automatically on every app launch; keep the built-in
+            // baseline visible while the live request is in progress.
+            fetchLiveRates();
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
             }
