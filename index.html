@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>HKD FX Calculator</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+
+    <!-- Mobile Home Screen / PWA Web App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HKD FX">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+
+    <!-- Embedded SVG App Icon for iOS & Android Home Screen -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%234f46e5'/><stop offset='100%25' stop-color='%230f172a'/></linearGradient></defs><rect width='180' height='180' rx='40' fill='url(%23g)'/><text x='90' y='88' font-size='56' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-weight='800'>HK$</text><text x='90' y='136' font-size='32' text-anchor='middle' fill='%23a5b4fc' font-family='system-ui,sans-serif' font-weight='700'>⇄ FX</text></svg>">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%234f46e5'/><stop offset='100%25' stop-color='%230f172a'/></linearGradient></defs><rect width='180' height='180' rx='40' fill='url(%23g)'/><text x='90' y='88' font-size='56' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-weight='800'>HK$</text><text x='90' y='136' font-size='32' text-anchor='middle' fill='%23a5b4fc' font-family='system-ui,sans-serif' font-weight='700'>⇄ FX</text></svg>">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366e1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#1e1b4b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Prevent double-tap zoom and rubber-banding on mobile */
+        html, body {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        /* Hide scrollbars for horizontal currency pill bar */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Subtle active scale for keypad buttons */
+        .key-btn:active {
+            transform: scale(0.95);
+        }
+        /* Smooth swap icon rotation */
+        .swap-spin {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        /* Lock mobile viewport to prevent vertical scrolling & respect iOS notch safe areas */
+        .app-viewport {
+            height: 100vh;
+            height: 100dvh;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .safe-top-header {
+            padding-top: max(0.75rem, env(safe-area-inset-top, 0.75rem));
+        }
+        @media (min-width: 640px) {
+            .app-viewport {
+                height: 820px;
+                max-height: 92dvh;
+                padding-bottom: 0;
+            }
+            .safe-top-header {
+                padding-top: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans h-screen overflow-hidden flex justify-center items-center sm:py-4">
+
+    <!-- Mobile App Shell (Fixed non-scrollable viewport on mobile, centered card on desktop) -->
+    <div id="app-shell" class="app-viewport w-full max-w-[460px] bg-white sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-200/80 flex flex-col justify-between overflow-hidden relative">
+
+        <!-- Top Header -->
+        <header class="safe-top-header px-4 pb-2.5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shrink-0">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-base shadow-inner">
+                        🇭🇰
+                    </div>
+                    <div>
+                        <h1 class="text-sm font-bold tracking-tight leading-tight flex items-center gap-1.5">
+                            HKD FX Calculator
+                        </h1>
+                        <p id="rate-date-badge" class="text-[10px] text-indigo-200/90 font-medium flex items-center gap-1">
+                            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            <span id="rate-source-text">Rates as of Dec 2, 2026</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Add to Home Screen, Custom Rate & Refresh Controls -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-install-help" onclick="openInstallModal()" title="Add Shortcut to Phone Home Screen"
+                        class="px-2 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 active:bg-emerald-500/40 text-[11px] font-semibold text-emerald-200 border border-emerald-400/30 transition flex items-center gap-1">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                        </svg>
+                        <span>App</span>
+                    </button>
+                    <button id="btn-custom-rate" onclick="openCustomRateModal()" title="Set Custom / Money Changer Rate"
+                        class="px-2 py-1 rounded-xl bg-white/10 hover:bg-white/15 active:bg-white/20 text-[11px] font-medium text-indigo-100 border border-white/10 transition flex items-center gap-1">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                        </svg>
+                        <span>Edit</span>
+                    </button>
+                    <button id="btn-refresh-rates" onclick="fetchLiveRates()" title="Refresh Live Rates"
+                        class="p-1.5 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/40 active:bg-indigo-500/50 text-white border border-indigo-400/30 transition">
+                        <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Paired Currency Selector Tabs (JPY, KRW, USD, TWD, RMB) -->
+            <div class="mt-2.5">
+                <div class="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar" id="currency-tabs">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+        </header>
+
+        <!-- Non-Scrollable Main Content (Fits 100% of remaining viewport) -->
+        <main class="flex-1 min-h-0 px-3.5 py-2.5 flex flex-col justify-between gap-2 bg-slate-50/70 overflow-hidden">
+
+            <!-- Top Section: Converter Cards + Rate Strip + Quick Presets -->
+            <div class="flex flex-col gap-2 shrink-0">
+                <!-- Converter Cards Container -->
+                <div class="relative space-y-1.5">
+
+                    <!-- TOP CURRENCY BOX -->
+                    <div id="top-card" onclick="setActiveBox('top')"
+                        class="rounded-2xl px-3.5 py-2.5 bg-white border-2 border-indigo-600 shadow-sm transition-all cursor-pointer">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span id="top-flag" class="text-xl leading-none">🇭🇰</span>
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span id="top-code" class="font-bold text-sm text-slate-900">HKD</span>
+                                        <span id="top-active-pill" class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700">Input</span>
+                                    </div>
+                                    <p id="top-name" class="text-[11px] text-slate-500 font-medium leading-tight">Hong Kong Dollar</p>
+                                </div>
+                            </div>
+                            <button onclick="event.stopPropagation(); copyAmount('top')" title="Copy amount"
+                                class="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="flex items-baseline justify-between gap-2 mt-0.5">
+                            <span id="top-symbol" class="text-base font-semibold text-slate-400 select-none">HK$</span>
+                            <div class="w-full text-right overflow-hidden">
+                                <div id="top-expr-line" class="hidden font-mono text-[11px] font-medium text-indigo-600/85 truncate"></div>
+                                <input id="top-input" type="text" inputmode="decimal" readonly
+                                    value="1,000"
+                                    aria-label="Top currency amount"
+                                    class="w-full text-right font-mono text-3xl font-bold text-slate-900 bg-transparent focus:outline-none tracking-tight cursor-pointer leading-tight" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CENTRAL BIDIRECTIONAL SWAP BUTTON -->
+                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+                        <button id="swap-btn" onclick="swapDirection()" aria-label="Swap conversion direction"
+                            class="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-lg shadow-indigo-600/30 border-4 border-slate-50 flex items-center justify-center transition">
+                            <svg id="swap-icon" class="w-4 h-4 swap-spin" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- BOTTOM CURRENCY BOX -->
+                    <div id="bottom-card" onclick="setActiveBox('bottom')"
+                        class="rounded-2xl px-3.5 py-2.5 bg-white border-2 border-slate-200/90 hover:border-slate-300 shadow-sm transition-all cursor-pointer">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span id="bottom-flag" class="text-xl leading-none">🇯🇵</span>
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span id="bottom-code" class="font-bold text-sm text-slate-900">JPY</span>
+                                        <span id="bottom-active-pill" class="hidden text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700">Input</span>
+                                    </div>
+                                    <p id="bottom-name" class="text-[11px] text-slate-500 font-medium leading-tight">Japanese Yen</p>
+                                </div>
+                            </div>
+                            <button onclick="event.stopPropagation(); copyAmount('bottom')" title="Copy amount"
+                                class="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="flex items-baseline justify-between gap-2 mt-0.5">
+                            <span id="bottom-symbol" class="text-base font-semibold text-slate-400 select-none">¥</span>
+                            <div class="w-full text-right overflow-hidden">
+                                <div id="bottom-expr-line" class="hidden font-mono text-[11px] font-medium text-indigo-600/85 truncate"></div>
+                                <input id="bottom-input" type="text" inputmode="decimal" readonly
+                                    value="20,520"
+                                    aria-label="Bottom currency amount"
+                                    class="w-full text-right font-mono text-3xl font-bold text-indigo-600 bg-transparent focus:outline-none tracking-tight cursor-pointer leading-tight" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Exchange Rate Strip (Shown Clearly On Screen) -->
+                <div class="rounded-xl px-3 py-1.5 bg-indigo-50/90 border border-indigo-100 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                        <div class="truncate">
+                            <p id="primary-rate-display" class="font-mono text-[11px] font-bold text-indigo-950 truncate leading-tight">
+                                1 HKD = 20.5200 JPY
+                            </p>
+                            <p id="inverse-rate-display" class="font-mono text-[10px] text-indigo-700/80 truncate leading-tight">
+                                1 JPY = 0.04873 HKD
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="custom-rate-tag" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                            Custom
+                        </span>
+                        <button onclick="openCustomRateModal()" class="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 underline underline-offset-2">
+                            Adjust
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flexible Touch-Friendly 5-Column Arithmetic & Travel Keypad (Expanded height without quick presets) -->
+            <div class="flex-1 min-h-0 grid grid-cols-5 grid-rows-5 gap-2 select-none pt-0.5">
+                <!-- Row 1: AC, (, ), %, ÷ -->
+                <button onclick="pressClear()" class="key-btn h-full rounded-xl bg-rose-50 border border-rose-200/80 text-sm font-bold text-rose-600 hover:bg-rose-100 active:bg-rose-200 transition">AC</button>
+                <button onclick="pressParen('(')" class="key-btn h-full rounded-xl bg-slate-100 border border-slate-200/90 text-lg font-mono font-bold text-slate-700 hover:bg-slate-200/70 active:bg-indigo-50 transition">(</button>
+                <button onclick="pressParen(')')" class="key-btn h-full rounded-xl bg-slate-100 border border-slate-200/90 text-lg font-mono font-bold text-slate-700 hover:bg-slate-200/70 active:bg-indigo-50 transition">)</button>
+                <button onclick="pressPercent()" class="key-btn h-full rounded-xl bg-slate-100 border border-slate-200/90 text-lg font-mono font-bold text-slate-700 hover:bg-slate-200/70 active:bg-indigo-50 transition">%</button>
+                <button onclick="pressOperator('/')" aria-label="Divide" class="key-btn h-full rounded-xl bg-indigo-50 border border-indigo-200/90 text-xl font-mono font-bold text-indigo-700 hover:bg-indigo-100 active:bg-indigo-200 transition">÷</button>
+
+                <!-- Row 2: 7, 8, 9, ×, ⌫ -->
+                <button onclick="pressDigit('7')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">7</button>
+                <button onclick="pressDigit('8')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">8</button>
+                <button onclick="pressDigit('9')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">9</button>
+                <button onclick="pressOperator('*')" aria-label="Multiply" class="key-btn h-full rounded-xl bg-indigo-50 border border-indigo-200/90 text-xl font-mono font-bold text-indigo-700 hover:bg-indigo-100 active:bg-indigo-200 transition">×</button>
+                <button onclick="pressBackspace()" aria-label="Backspace" class="key-btn h-full rounded-xl bg-slate-200/80 border border-slate-300/60 text-slate-700 hover:bg-slate-200 active:bg-slate-300 flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9.75L14.25 12m0 0l2.25 2.25M14.25 12l2.25-2.25M14.25 12L12 14.25m-2.58 4.92l-6.375-6.375a1.125 1.125 0 010-1.59L9.42 4.83c.211-.211.498-.33.796-.33H19.5a2.25 2.25 0 012.25 2.25v10.5a2.25 2.25 0 01-2.25 2.25h-9.284c-.298 0-.585-.119-.796-.33z" />
+                    </svg>
+                </button>
+
+                <!-- Row 3: 4, 5, 6, -, 00 -->
+                <button onclick="pressDigit('4')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">4</button>
+                <button onclick="pressDigit('5')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">5</button>
+                <button onclick="pressDigit('6')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">6</button>
+                <button onclick="pressOperator('-')" aria-label="Subtract" class="key-btn h-full rounded-xl bg-indigo-50 border border-indigo-200/90 text-xl font-mono font-bold text-indigo-700 hover:bg-indigo-100 active:bg-indigo-200 transition">−</button>
+                <button onclick="pressDigit('00')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-base font-mono font-bold text-slate-700 hover:bg-slate-50 active:bg-indigo-50 transition">00</button>
+
+                <!-- Row 4 & 5: 1, 2, 3, + and 0 (wide), . with tall = spanning 2 rows -->
+                <button onclick="pressDigit('1')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">1</button>
+                <button onclick="pressDigit('2')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">2</button>
+                <button onclick="pressDigit('3')" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">3</button>
+                <button onclick="pressOperator('+')" aria-label="Add" class="key-btn h-full rounded-xl bg-indigo-50 border border-indigo-200/90 text-xl font-mono font-bold text-indigo-700 hover:bg-indigo-100 active:bg-indigo-200 transition">+</button>
+                <button onclick="pressEquals()" aria-label="Evaluate equals" class="key-btn h-full row-span-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-md shadow-indigo-600/25 text-2xl font-mono font-bold flex items-center justify-center transition">=</button>
+
+                <!-- Row 5: 0 (2 cols), ., All 5 Rates Drawer Trigger -->
+                <button onclick="pressDigit('0')" class="key-btn h-full col-span-2 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">0</button>
+                <button onclick="pressDecimal()" class="key-btn h-full rounded-xl bg-white border border-slate-200/90 shadow-2xs text-2xl font-mono font-bold text-slate-800 hover:bg-slate-50 active:bg-indigo-50 transition">.</button>
+                <button onclick="openOverviewModal()" aria-label="Open all 5 rates list" class="key-btn h-full rounded-xl bg-slate-900 text-white text-[11px] font-semibold hover:bg-slate-800 active:bg-slate-700 flex flex-col items-center justify-center leading-tight transition">
+                    <span>ALL 5</span>
+                    <span>RATES</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- Hidden Page / Slide-Up Sheet: Today's HKD Rates Overview -->
+        <div id="overview-modal" onclick="if(event.target === this) closeOverviewModal()"
+            class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="w-full max-w-[460px] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-[fadeIn_0.15s_ease-out]">
+                <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold tracking-tight">Today's HKD Rates Overview</h2>
+                        <p id="modal-rate-subtitle" class="text-[11px] text-indigo-200 mt-0.5">Tap any currency to switch calculator pair</p>
+                    </div>
+                    <button onclick="closeOverviewModal()" aria-label="Close rates overview"
+                        class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="divide-y divide-slate-100 max-h-[65dvh] overflow-y-auto" id="overview-list">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <div class="p-3.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                    <button onclick="fetchLiveRates()"
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                        </svg>
+                        <span>Refresh Rates</span>
+                    </button>
+                    <button onclick="closeOverviewModal()"
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 shadow-md shadow-indigo-600/20 transition">
+                        Back to Calculator
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hidden Page / Slide-Up Sheet: Add to Home Screen Guide -->
+        <div id="install-modal" onclick="if(event.target === this) closeInstallModal()"
+            class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="w-full max-w-[460px] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-[fadeIn_0.15s_ease-out]">
+                <div class="px-5 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex flex-col items-center justify-center font-bold shadow-md border border-indigo-400/40 leading-none">
+                            <span class="text-xs">HK$</span>
+                            <span class="text-[9px] text-indigo-200 mt-0.5">⇄ FX</span>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-bold tracking-tight">Add to Phone Home Screen</h2>
+                            <p class="text-[11px] text-indigo-200">Launch like a native app without browser bars</p>
+                        </div>
+                    </div>
+                    <button onclick="closeInstallModal()" aria-label="Close install instructions"
+                        class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4 max-h-[70dvh] overflow-y-auto text-xs text-slate-600">
+                    <!-- Important Hosting Tip -->
+                    <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-900 space-y-1">
+                        <p class="font-bold flex items-center gap-1.5">
+                            <span>💡 Important First Step:</span>
+                        </p>
+                        <p class="leading-relaxed">
+                            Open this calculator directly in your phone's <strong>Safari</strong> (iPhone) or <strong>Chrome</strong> (Android) via a web link (e.g. GitHub Pages, Netlify Drop, or Vercel). In-app browsers won't show the Home Screen button.
+                        </p>
+                    </div>
+
+                    <!-- iPhone Instructions -->
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">🍎 iPhone / iPad (Safari)</h3>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">iOS</span>
+                        </div>
+                        <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                            <li>Open the page in <strong>Safari</strong>.</li>
+                            <li>Tap the <strong>Share</strong> icon <span class="inline-block px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px]">⍐</span> at the bottom toolbar.</li>
+                            <li>Scroll down and tap <strong>"Add to Home Screen"</strong>.</li>
+                            <li>Tap <strong>"Add"</strong> in the top-right corner.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Android Instructions -->
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">🤖 Android (Chrome)</h3>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Android</span>
+                        </div>
+                        <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                            <li>Open the page in <strong>Google Chrome</strong>.</li>
+                            <li>Tap the <strong>three-dot menu</strong> <span class="inline-block px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px]">⋮</span> in the top-right corner.</li>
+                            <li>Tap <strong>"Add to Home screen"</strong> (or <strong>"Install app"</strong>).</li>
+                            <li>Confirm by tapping <strong>"Add"</strong>.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <div class="p-3.5 bg-slate-50 border-t border-slate-200/80">
+                    <button onclick="closeInstallModal()"
+                        class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 shadow-md shadow-indigo-600/20 transition">
+                        Got It
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast Message Box (Replaces alert) -->
+        <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
+            <div id="toast-text" class="px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-medium shadow-xl backdrop-blur-xs whitespace-nowrap">
+                Copied to clipboard
+            </div>
+        </div>
+
+        <!-- Custom Rate Modal -->
+        <div id="custom-rate-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+            <div class="w-full max-w-[400px] bg-white rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 animate-[fadeIn_0.15s_ease-out]">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Custom Exchange Rate</h3>
+                        <p class="text-xs text-slate-500">Enter a local money changer or bank rate</p>
+                    </div>
+                    <button onclick="closeCustomRateModal()" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <label for="custom-rate-input" id="custom-rate-label" class="block text-xs font-semibold text-slate-600">
+                        1 HKD equals how many JPY?
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-sm font-bold text-slate-500">1 HKD =</span>
+                        <input id="custom-rate-input" type="number" step="any" inputmode="decimal"
+                            class="flex-1 font-mono text-lg font-bold text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-600" />
+                        <span id="custom-rate-unit" class="font-mono text-sm font-bold text-indigo-600">JPY</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="resetToDefaultRate()"
+                        class="flex-1 py-2.5 px-3 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                        Reset Dec 2 Rate
+                    </button>
+                    <button onclick="saveCustomRate()"
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 shadow-md shadow-indigo-600/20 transition">
+                        Apply Rate
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * Currency Metadata & Dec 2, 2026 Verified Baseline Rates (1 HKD -> Target)
+         */
+        const CURRENCIES = {
+            HKD: { code: 'HKD', name: 'Hong Kong Dollar', symbol: 'HK$', flag: '🇭🇰', decimals: 2 },
+            JPY: { code: 'JPY', name: 'Japanese Yen',      symbol: '¥',   flag: '🇯🇵', decimals: 0 },
+            KRW: { code: 'KRW', name: 'Korean Won (KOW)',  symbol: '₩',   flag: '🇰🇷', decimals: 0 },
+            USD: { code: 'USD', name: 'US Dollar',         symbol: '$',   flag: '🇺🇸', decimals: 2 },
+            TWD: { code: 'TWD', name: 'New Taiwan Dollar', symbol: 'NT$', flag: '🇹🇼', decimals: 1 },
+            RMB: { code: 'RMB', name: 'Chinese Yuan (CNY)',symbol: '¥',   flag: '🇨🇳', decimals: 2 }
+        };
+
+        // Baseline rates as of December 2, 2026 (1 HKD = X Target)
+        const BASELINE_RATES_DEC_2_2026 = {
+            JPY: 20.5200,
+            KRW: 169.1489,
+            USD: 0.127588,
+            TWD: 4.2071,
+            RMB: 0.8502
+        };
+
+        const TARGET_LIST = ['JPY', 'KRW', 'USD', 'TWD', 'RMB'];
+
+        // Application State
+        const state = {
+            pairedCurrency: 'JPY',     // Currently selected foreign currency paired with HKD
+            isHkdOnTop: true,          // true: Top=HKD, Bottom=Target | false: Top=Target, Bottom=HKD
+            activeBox: 'top',          // 'top' or 'bottom' (which box user is currently editing)
+            rawExpr: '1000',           // Raw arithmetic expression or numeric string in active box
+            rates: { ...BASELINE_RATES_DEC_2_2026 },
+            customOverrides: {},       // Tracks user-edited custom rates per currency
+            rateSourceLabel: 'Rates as of Dec 2, 2026',
+            swapRotation: 0
+        };
+
+        /**
+         * Safe Recursive-Descent Mathematical Expression Evaluator (No eval)
+         */
+        function evaluateMathExpression(exprStr) {
+            if (!exprStr || !exprStr.trim()) return { value: 0, isExpr: false, valid: true };
+
+            let cleaned = exprStr
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-')
+                .replace(/\s+/g, '');
+
+            let previewExpr = cleaned;
+            while (previewExpr.length > 0 && /[+\-*/.(]$/.test(previewExpr)) {
+                previewExpr = previewExpr.slice(0, -1);
+            }
+            if (!previewExpr) return { value: 0, isExpr: /[+\-*/()%]/.test(cleaned), valid: true };
+
+            let openCount = 0;
+            for (const ch of previewExpr) {
+                if (ch === '(') openCount++;
+                else if (ch === ')') openCount = Math.max(0, openCount - 1);
+            }
+            if (openCount > 0) {
+                previewExpr += ')'.repeat(openCount);
+            }
+
+            const tokens = [];
+            let i = 0;
+            while (i < previewExpr.length) {
+                const ch = previewExpr[i];
+                if (/\d|\./.test(ch)) {
+                    let numStr = '';
+                    let dotCount = 0;
+                    while (i < previewExpr.length && /\d|\./.test(previewExpr[i])) {
+                        if (previewExpr[i] === '.') dotCount++;
+                        if (dotCount > 1) return { value: 0, isExpr: true, valid: false };
+                        numStr += previewExpr[i++];
+                    }
+                    const parsed = parseFloat(numStr);
+                    if (isNaN(parsed)) return { value: 0, isExpr: true, valid: false };
+                    tokens.push({ type: 'NUMBER', value: parsed });
+                } else if ('+-*/()%'.includes(ch)) {
+                    tokens.push({ type: 'OP', value: ch });
+                    i++;
+                } else {
+                    return { value: 0, isExpr: true, valid: false };
+                }
+            }
+
+            const expanded = [];
+            for (let t = 0; t < tokens.length; t++) {
+                const curr = tokens[t];
+                expanded.push(curr);
+                if (t + 1 < tokens.length) {
+                    const next = tokens[t + 1];
+                    const currEndsVal = curr.type === 'NUMBER' || curr.value === ')' || curr.value === '%';
+                    const nextStartsVal = next.type === 'NUMBER' || next.value === '(';
+                    if (currEndsVal && nextStartsVal) {
+                        expanded.push({ type: 'OP', value: '*' });
+                    }
+                }
+            }
+
+            let pos = 0;
+            const peek = () => expanded[pos];
+            const consume = () => expanded[pos++];
+
+            function parseExpression() {
+                let left = parseTerm();
+                if (left === null) return null;
+
+                while (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+                    const op = consume().value;
+                    const rightObj = parseTermWithPercentInfo();
+                    if (rightObj === null) return null;
+
+                    let rightVal = rightObj.value;
+                    if (rightObj.isDirectPercent) {
+                        rightVal = left * rightVal;
+                    }
+                    left = op === '+' ? left + rightVal : left - rightVal;
+                }
+                return left;
+            }
+
+            function parseTermWithPercentInfo() {
+                const startPos = pos;
+                const val = parseTerm();
+                if (val === null) return null;
+                const consumedTokens = expanded.slice(startPos, pos);
+                const hasMulDiv = consumedTokens.some(tk => tk.type === 'OP' && (tk.value === '*' || tk.value === '/'));
+                const endsWithPercent = consumedTokens.length > 0 && consumedTokens[consumedTokens.length - 1].value === '%';
+                return { value: val, isDirectPercent: !hasMulDiv && endsWithPercent };
+            }
+
+            function parseTerm() {
+                let left = parseFactor();
+                if (left === null) return null;
+
+                while (peek() && peek().type === 'OP' && (peek().value === '*' || peek().value === '/')) {
+                    const op = consume().value;
+                    const right = parseFactor();
+                    if (right === null) return null;
+                    if (op === '*') left = left * right;
+                    else {
+                        if (right === 0) return null;
+                        left = left / right;
+                    }
+                }
+                return left;
+            }
+
+            function parseFactor() {
+                if (peek() && peek().type === 'OP' && (peek().value === '+' || peek().value === '-')) {
+                    const sign = consume().value;
+                    const factor = parseFactor();
+                    if (factor === null) return null;
+                    return sign === '-' ? -factor : factor;
+                }
+
+                let val = null;
+                const tok = peek();
+                if (!tok) return null;
+
+                if (tok.type === 'NUMBER') {
+                    val = consume().value;
+                } else if (tok.type === 'OP' && tok.value === '(') {
+                    consume();
+                    val = parseExpression();
+                    if (val === null) return null;
+                    if (peek() && peek().type === 'OP' && peek().value === ')') {
+                        consume();
+                    }
+                } else {
+                    return null;
+                }
+
+                while (peek() && peek().type === 'OP' && peek().value === '%') {
+                    consume();
+                    val = val / 100;
+                }
+
+                return val;
+            }
+
+            const result = parseExpression();
+            if (result === null || pos !== expanded.length || !isFinite(result)) {
+                return { value: 0, isExpr: true, valid: false };
+            }
+
+            const hasOperators = /[+\-*/()%]/.test(cleaned.replace(/^-/, ''));
+            return { value: result, isExpr: hasOperators, valid: true };
+        }
+
+        function formatPrettyExpression(exprStr) {
+            if (!exprStr) return '0';
+            if (!/[+\-*/()%]/.test(exprStr.replace(/^-/, ''))) {
+                const parts = exprStr.split('.');
+                const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                return parts.length > 1 ? `${intPart}.${parts[1]}` : (intPart || '0');
+            }
+            return exprStr
+                .replace(/\*/g, ' × ')
+                .replace(/\//g, ' ÷ ')
+                .replace(/\+/g, ' + ')
+                .replace(/(?<!^|\()\-/g, ' − ')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+        }
+
+        function formatNumericResult(num, maxDecimals = 2) {
+            if (!isFinite(num) || isNaN(num) || Math.abs(num) < 1e-10) return '0';
+            let decimals = maxDecimals;
+            if (Math.abs(num) < 1 && Math.abs(num) > 0) decimals = 4;
+            else if (Math.abs(num) >= 1000 && maxDecimals === 0) decimals = 0;
+
+            return num.toLocaleString('en-US', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        function getHkdToTargetRate(targetCode = state.pairedCurrency) {
+            if (state.customOverrides[targetCode] !== undefined) {
+                return state.customOverrides[targetCode];
+            }
+            return state.rates[targetCode];
+        }
+
+        function render() {
+            const target = state.pairedCurrency;
+            const topCode = state.isHkdOnTop ? 'HKD' : target;
+            const bottomCode = state.isHkdOnTop ? target : 'HKD';
+
+            const topMeta = CURRENCIES[topCode];
+            const bottomMeta = CURRENCIES[bottomCode];
+
+            document.getElementById('top-flag').textContent = topMeta.flag;
+            document.getElementById('top-code').textContent = topMeta.code;
+            document.getElementById('top-name').textContent = topMeta.name;
+            document.getElementById('top-symbol').textContent = topMeta.symbol;
+
+            document.getElementById('bottom-flag').textContent = bottomMeta.flag;
+            document.getElementById('bottom-code').textContent = bottomMeta.code;
+            document.getElementById('bottom-name').textContent = bottomMeta.name;
+            document.getElementById('bottom-symbol').textContent = bottomMeta.symbol;
+
+            const topCard = document.getElementById('top-card');
+            const bottomCard = document.getElementById('bottom-card');
+            const topPill = document.getElementById('top-active-pill');
+            const bottomPill = document.getElementById('bottom-active-pill');
+            const topInput = document.getElementById('top-input');
+            const bottomInput = document.getElementById('bottom-input');
+            const topExprLine = document.getElementById('top-expr-line');
+            const bottomExprLine = document.getElementById('bottom-expr-line');
+
+            const evalRes = evaluateMathExpression(state.rawExpr);
+            const activeNumericValue = evalRes.valid ? evalRes.value : 0;
+            const hkdToTarget = getHkdToTargetRate(target);
+
+            if (state.activeBox === 'top') {
+                topCard.classList.replace('border-slate-200/90', 'border-indigo-600');
+                topCard.classList.add('ring-4', 'ring-indigo-600/10');
+                bottomCard.classList.replace('border-indigo-600', 'border-slate-200/90');
+                bottomCard.classList.remove('ring-4', 'ring-indigo-600/10');
+                topPill.classList.remove('hidden');
+                bottomPill.classList.add('hidden');
+                topInput.classList.replace('text-indigo-600', 'text-slate-900');
+                bottomInput.classList.replace('text-slate-900', 'text-indigo-600');
+
+                bottomExprLine.classList.add('hidden');
+                if (evalRes.isExpr) {
+                    topExprLine.textContent = formatPrettyExpression(state.rawExpr);
+                    topExprLine.classList.remove('hidden');
+                    topInput.value = evalRes.valid ? `= ${formatNumericResult(activeNumericValue, 4)}` : 'Error';
+                } else {
+                    topExprLine.classList.add('hidden');
+                    topInput.value = formatPrettyExpression(state.rawExpr);
+                }
+
+                const converted = state.isHkdOnTop
+                    ? activeNumericValue * hkdToTarget
+                    : activeNumericValue / hkdToTarget;
+                bottomInput.value = formatNumericResult(converted, bottomMeta.decimals);
+            } else {
+                bottomCard.classList.replace('border-slate-200/90', 'border-indigo-600');
+                bottomCard.classList.add('ring-4', 'ring-indigo-600/10');
+                topCard.classList.replace('border-indigo-600', 'border-slate-200/90');
+                topCard.classList.remove('ring-4', 'ring-indigo-600/10');
+                bottomPill.classList.remove('hidden');
+                topPill.classList.add('hidden');
+                bottomInput.classList.replace('text-indigo-600', 'text-slate-900');
+                topInput.classList.replace('text-slate-900', 'text-indigo-600');
+
+                topExprLine.classList.add('hidden');
+                if (evalRes.isExpr) {
+                    bottomExprLine.textContent = formatPrettyExpression(state.rawExpr);
+                    bottomExprLine.classList.remove('hidden');
+                    bottomInput.value = evalRes.valid ? `= ${formatNumericResult(activeNumericValue, 4)}` : 'Error';
+                } else {
+                    bottomExprLine.classList.add('hidden');
+                    bottomInput.value = formatPrettyExpression(state.rawExpr);
+                }
+
+                const converted = state.isHkdOnTop
+                    ? activeNumericValue / hkdToTarget
+                    : activeNumericValue * hkdToTarget;
+                topInput.value = formatNumericResult(converted, topMeta.decimals);
+            }
+
+            [topInput, bottomInput].forEach(inp => {
+                if (inp.value.length > 14) {
+                    inp.classList.remove('text-3xl', 'text-2xl');
+                    inp.classList.add('text-xl');
+                } else if (inp.value.length > 10) {
+                    inp.classList.remove('text-3xl', 'text-xl');
+                    inp.classList.add('text-2xl');
+                } else {
+                    inp.classList.remove('text-2xl', 'text-xl');
+                    inp.classList.add('text-3xl');
+                }
+            });
+
+            const inverseRate = 1 / hkdToTarget;
+            const forwardDecimals = hkdToTarget < 1 ? 6 : 4;
+            const inverseDecimals = inverseRate < 1 ? 5 : 4;
+
+            if (state.isHkdOnTop) {
+                document.getElementById('primary-rate-display').textContent =
+                    `1 HKD = ${hkdToTarget.toFixed(forwardDecimals)} ${target}`;
+                document.getElementById('inverse-rate-display').textContent =
+                    `1 ${target} = ${inverseRate.toFixed(inverseDecimals)} HKD`;
+            } else {
+                document.getElementById('primary-rate-display').textContent =
+                    `1 ${target} = ${inverseRate.toFixed(inverseDecimals)} HKD`;
+                document.getElementById('inverse-rate-display').textContent =
+                    `1 HKD = ${hkdToTarget.toFixed(forwardDecimals)} ${target}`;
+            }
+
+            const customTag = document.getElementById('custom-rate-tag');
+            if (state.customOverrides[target] !== undefined) {
+                customTag.classList.remove('hidden');
+            } else {
+                customTag.classList.add('hidden');
+            }
+
+            document.getElementById('rate-source-text').textContent = state.rateSourceLabel;
+
+            renderCurrencyTabs();
+            renderOverviewTable();
+        }
+
+        function renderCurrencyTabs() {
+            const container = document.getElementById('currency-tabs');
+            container.innerHTML = TARGET_LIST.map(code => {
+                const meta = CURRENCIES[code];
+                const isSelected = state.pairedCurrency === code;
+                const activeClasses = isSelected
+                    ? 'bg-white text-slate-900 font-bold shadow-md scale-[1.02]'
+                    : 'bg-white/10 text-indigo-100 hover:bg-white/20 font-medium';
+                return `
+                    <button onclick="selectTargetCurrency('${code}')"
+                        class="flex-1 min-w-[66px] py-2 px-2 rounded-xl text-xs transition-all flex flex-col items-center justify-center gap-0.5 ${activeClasses}">
+                        <span class="text-base leading-none">${meta.flag}</span>
+                        <span>${code}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderOverviewTable() {
+            const list = document.getElementById('overview-list');
+            list.innerHTML = TARGET_LIST.map(code => {
+                const meta = CURRENCIES[code];
+                const rate = getHkdToTargetRate(code);
+                const isSelected = state.pairedCurrency === code;
+                const isCustom = state.customOverrides[code] !== undefined;
+                const rateDecimals = rate < 1 ? 5 : (rate >= 100 ? 2 : 4);
+                const hundredVal = (rate * 100).toLocaleString('en-US', {
+                    minimumFractionDigits: meta.decimals,
+                    maximumFractionDigits: meta.decimals
+                });
+
+                return `
+                    <button onclick="selectTargetCurrency('${code}'); closeOverviewModal();"
+                        class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-indigo-50/60 active:bg-indigo-50 transition ${isSelected ? 'bg-indigo-50/80' : ''}">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">${meta.flag}</span>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-bold text-slate-900">${code}</span>
+                                    ${isSelected ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-600 text-white">ACTIVE</span>' : ''}
+                                    ${isCustom ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">CUSTOM</span>' : ''}
+                                </div>
+                                <p class="text-xs text-slate-500">${meta.name}</p>
+                            </div>
+                        </div>
+                        <div class="text-right font-mono">
+                            <p class="text-xs font-bold text-slate-900">1 HKD = ${rate.toFixed(rateDecimals)} ${code}</p>
+                            <p class="text-[11px] text-slate-500">100 HKD = ${meta.symbol}${hundredVal}</p>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectTargetCurrency(code) {
+            state.pairedCurrency = code;
+            render();
+        }
+
+        function setActiveBox(box) {
+            if (state.activeBox === box) return;
+
+            const target = state.pairedCurrency;
+            const hkdToTarget = getHkdToTargetRate(target);
+            const evalRes = evaluateMathExpression(state.rawExpr);
+            const currentNumeric = evalRes.valid ? evalRes.value : 0;
+
+            let newNumeric = 0;
+            if (box === 'bottom') {
+                newNumeric = state.isHkdOnTop
+                    ? currentNumeric * hkdToTarget
+                    : currentNumeric / hkdToTarget;
+            } else {
+                newNumeric = state.isHkdOnTop
+                    ? currentNumeric / hkdToTarget
+                    : currentNumeric * hkdToTarget;
+            }
+
+            const rounded = Math.round(newNumeric * 100) / 100;
+            state.rawExpr = rounded === 0 ? '0' : String(rounded);
+            state.activeBox = box;
+            render();
+        }
+
+        function swapDirection() {
+            state.isHkdOnTop = !state.isHkdOnTop;
+            state.swapRotation += 180;
+            document.getElementById('swap-icon').style.transform = `rotate(${state.swapRotation}deg)`;
+            render();
+        }
+
+        function pressDigit(digit) {
+            let expr = state.rawExpr;
+            if (expr.length >= 32) return;
+
+            if (expr === '0') {
+                if (digit === '0' || digit === '00') return;
+                state.rawExpr = digit;
+            } else if (/(?:^|[+\-*/(])0$/.test(expr)) {
+                if (digit === '0' || digit === '00') return;
+                state.rawExpr = expr.slice(0, -1) + digit;
+            } else {
+                state.rawExpr = expr + digit;
+            }
+            render();
+        }
+
+        function pressDecimal() {
+            const expr = state.rawExpr;
+            if (expr.length >= 32) return;
+            const match = expr.match(/([0-9.]+)$/);
+            if (match) {
+                if (match[1].includes('.')) return;
+                state.rawExpr = expr + '.';
+            } else {
+                state.rawExpr = expr + '0.';
+            }
+            render();
+        }
+
+        function pressOperator(op) {
+            let expr = state.rawExpr;
+            if (expr.length >= 32) return;
+
+            if (expr === '0' && op === '-') {
+                state.rawExpr = '-';
+                render();
+                return;
+            }
+
+            if (/[+\-*/]$/.test(expr)) {
+                if (expr.length >= 2 && expr[expr.length - 2] === '(' && op !== '-') return;
+                state.rawExpr = expr.slice(0, -1) + op;
+            } else if (expr.endsWith('(')) {
+                if (op === '-') state.rawExpr = expr + '-';
+            } else if (expr.endsWith('.')) {
+                state.rawExpr = expr.slice(0, -1) + op;
+            } else {
+                state.rawExpr = expr + op;
+            }
+            render();
+        }
+
+        function pressParen(paren) {
+            let expr = state.rawExpr;
+            if (expr.length >= 32) return;
+
+            if (paren === '(') {
+                if (expr === '0') {
+                    state.rawExpr = '(';
+                } else if (expr.endsWith('.')) {
+                    state.rawExpr = expr.slice(0, -1) + '(';
+                } else {
+                    state.rawExpr = expr + '(';
+                }
+            } else {
+                let openCount = 0;
+                for (const ch of expr) {
+                    if (ch === '(') openCount++;
+                    else if (ch === ')') openCount--;
+                }
+                if (openCount <= 0) return;
+                if (/[+\-*/(]$/.test(expr)) return;
+                if (expr.endsWith('.')) expr = expr.slice(0, -1);
+                state.rawExpr = expr + ')';
+            }
+            render();
+        }
+
+        function pressPercent() {
+            let expr = state.rawExpr;
+            if (expr.length >= 32) return;
+            if (/[\d)%]$/.test(expr)) {
+                state.rawExpr = expr + '%';
+                render();
+            }
+        }
+
+        function pressEquals() {
+            const evalRes = evaluateMathExpression(state.rawExpr);
+            if (!evalRes.valid) {
+                showToast('Invalid math expression');
+                return;
+            }
+            const cleanNum = Math.round(evalRes.value * 1e8) / 1e8;
+            state.rawExpr = String(cleanNum);
+            render();
+        }
+
+        function pressBackspace() {
+            if (state.rawExpr.length <= 1) {
+                state.rawExpr = '0';
+            } else {
+                state.rawExpr = state.rawExpr.slice(0, -1);
+                if (state.rawExpr === '' || state.rawExpr === '-') state.rawExpr = '0';
+            }
+            render();
+        }
+
+        function pressClear() {
+            state.rawExpr = '0';
+            render();
+        }
+
+        function applyPreset(amount) {
+            state.rawExpr = String(amount);
+            render();
+        }
+
+        function copyAmount(box) {
+            const inputEl = document.getElementById(box === 'top' ? 'top-input' : 'bottom-input');
+            const cleanVal = inputEl.value.replace(/^=\s*/, '');
+            const code = box === 'top'
+                ? (state.isHkdOnTop ? 'HKD' : state.pairedCurrency)
+                : (state.isHkdOnTop ? state.pairedCurrency : 'HKD');
+            const textToCopy = `${cleanVal} ${code}`;
+
+            const tempArea = document.createElement('textarea');
+            tempArea.value = textToCopy;
+            tempArea.style.position = 'fixed';
+            tempArea.style.opacity = '0';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Copied ${textToCopy}`);
+            } catch (err) {
+                showToast('Unable to copy');
+            }
+            document.body.removeChild(tempArea);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastText = document.getElementById('toast-text');
+            toastText.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2200);
+        }
+
+        async function fetchLiveRates() {
+            const icon = document.getElementById('refresh-icon');
+            icon.classList.add('animate-spin');
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+                const response = await fetch('https://open.er-api.com/v6/latest/HKD', {
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) throw new Error('Network response not ok');
+                const data = await response.json();
+
+                if (data && data.rates) {
+                    state.rates = {
+                        JPY: data.rates.JPY || BASELINE_RATES_DEC_2_2026.JPY,
+                        KRW: data.rates.KRW || BASELINE_RATES_DEC_2_2026.KRW,
+                        USD: data.rates.USD || BASELINE_RATES_DEC_2_2026.USD,
+                        TWD: data.rates.TWD || BASELINE_RATES_DEC_2_2026.TWD,
+                        RMB: data.rates.CNY || BASELINE_RATES_DEC_2_2026.RMB
+                    };
+                    const now = new Date();
+                    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    state.rateSourceLabel = `Live rate updated ${timeStr}`;
+                    render();
+                    showToast('Updated to latest live market rates');
+                } else {
+                    throw new Error('Invalid API payload');
+                }
+            } catch (error) {
+                state.rates = { ...BASELINE_RATES_DEC_2_2026 };
+                state.rateSourceLabel = 'Rates as of Dec 2, 2026';
+                render();
+                showToast('Using Dec 2, 2026 verified rates');
+            } finally {
+                setTimeout(() => icon.classList.remove('animate-spin'), 400);
+            }
+        }
+
+        function openCustomRateModal() {
+            const target = state.pairedCurrency;
+            const currentRate = getHkdToTargetRate(target);
+            document.getElementById('custom-rate-label').textContent = `1 HKD equals how many ${target}?`;
+            document.getElementById('custom-rate-unit').textContent = target;
+            document.getElementById('custom-rate-input').value = currentRate;
+            document.getElementById('custom-rate-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('custom-rate-input').focus(), 50);
+        }
+
+        function closeCustomRateModal() {
+            document.getElementById('custom-rate-modal').classList.add('hidden');
+        }
+
+        function saveCustomRate() {
+            const val = parseFloat(document.getElementById('custom-rate-input').value);
+            if (isNaN(val) || val <= 0) {
+                showToast('Please enter a valid positive rate');
+                return;
+            }
+            const target = state.pairedCurrency;
+            state.customOverrides[target] = val;
+            closeCustomRateModal();
+            render();
+            showToast(`Custom ${target} rate applied`);
+        }
+
+        function resetToDefaultRate() {
+            const target = state.pairedCurrency;
+            delete state.customOverrides[target];
+            closeCustomRateModal();
+            render();
+            showToast(`Reset ${target} to Dec 2, 2026 rate`);
+        }
+
+        function openOverviewModal() {
+            document.getElementById('modal-rate-subtitle').textContent = `${state.rateSourceLabel} • Tap to select`;
+            document.getElementById('overview-modal').classList.remove('hidden');
+        }
+
+        function closeOverviewModal() {
+            document.getElementById('overview-modal').classList.add('hidden');
+        }
+
+        let deferredInstallPrompt = null;
+
+        window.addEventListener('beforeinstallprompt', (event) => {
+            event.preventDefault();
+            deferredInstallPrompt = event;
+        });
+
+        async function openInstallModal() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const choice = await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                if (choice.outcome === 'accepted') {
+                    showToast('App added to your home screen');
+                    return;
+                }
+            }
+            document.getElementById('install-modal').classList.remove('hidden');
+        }
+
+        function closeInstallModal() {
+            document.getElementById('install-modal').classList.add('hidden');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!document.getElementById('install-modal').classList.contains('hidden')) {
+                if (e.key === 'Escape') closeInstallModal();
+                return;
+            }
+            if (!document.getElementById('overview-modal').classList.contains('hidden')) {
+                if (e.key === 'Escape') closeOverviewModal();
+                return;
+            }
+            if (!document.getElementById('custom-rate-modal').classList.contains('hidden')) {
+                if (e.key === 'Enter') saveCustomRate();
+                if (e.key === 'Escape') closeCustomRateModal();
+                return;
+            }
+            if (e.key >= '0' && e.key <= '9') pressDigit(e.key);
+            else if (e.key === '.') pressDecimal();
+            else if (e.key === '+' || e.key === '-' || e.key === '*' || e.key === '/') {
+                e.preventDefault();
+                pressOperator(e.key);
+            }
+            else if (e.key === '(' || e.key === ')') pressParen(e.key);
+            else if (e.key === '%') pressPercent();
+            else if (e.key === 'Enter' || e.key === '=') {
+                e.preventDefault();
+                pressEquals();
+            }
+            else if (e.key === 'Backspace') pressBackspace();
+            else if (e.key === 'Escape') pressClear();
+        });
+
+        window.onload = function () {
+            render();
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+            }
+        };
+    </script>
+</body>
+</html>
