@@ -983,10 +983,8 @@
 
         function pressDigit(digit) {
             const expr = state.rawExpr;
-            const start = state.selectionStart ?? expr.length;
-            const end = state.selectionEnd ?? start;
-            if (expr === '0' && (start === 0 || start === 1 || (start === 0 && end === 1))) {
-                state.rawExpr = digit === '00' ? '0' : digit;
+            if (/^0+$/.test(expr) && digit !== '0' && digit !== '00') {
+                state.rawExpr = digit;
                 state.selectionStart = state.selectionEnd = state.rawExpr.length;
                 render();
                 return;
