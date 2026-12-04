@@ -179,7 +179,7 @@
                             <span id="top-symbol" class="text-base font-semibold text-slate-400 select-none">HK$</span>
                             <div class="w-full text-right overflow-hidden">
                                 <div id="top-expr-line" class="hidden font-mono text-[11px] font-medium text-indigo-600/85 truncate"></div>
-                                <input id="top-input" type="text" inputmode="decimal"
+                                <input id="top-input" type="text" inputmode="none" readonly
                                     onfocus="beginEdit('top', this)" oninput="handleDirectInput('top', this)"
                                     onselect="rememberCursor('top', this)" onkeyup="rememberCursor('top', this)" onmouseup="rememberCursor('top', this)"
                                     value="1,000"
@@ -225,7 +225,7 @@
                             <span id="bottom-symbol" class="text-base font-semibold text-slate-400 select-none">¥</span>
                             <div class="w-full text-right overflow-hidden">
                                 <div id="bottom-expr-line" class="hidden font-mono text-[11px] font-medium text-indigo-600/85 truncate"></div>
-                                <input id="bottom-input" type="text" inputmode="decimal"
+                                <input id="bottom-input" type="text" inputmode="none" readonly
                                     onfocus="beginEdit('bottom', this)" oninput="handleDirectInput('bottom', this)"
                                     onselect="rememberCursor('bottom', this)" onkeyup="rememberCursor('bottom', this)" onmouseup="rememberCursor('bottom', this)"
                                     value="20,520"
