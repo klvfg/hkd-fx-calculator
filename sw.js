@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hkd-fx-calculator-v2';
+const CACHE_NAME = 'hkd-fx-calculator-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,8 +28,15 @@ self.addEventListener('fetch', (event) => {
 
   if (!isAppAsset && !isRuntimeDependency) return;
 
+  const isDocument = event.request.mode === 'navigate' || url.pathname.endsWith('/index.html');
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    (isDocument ? fetch(event.request).then((response) => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+      }
+      return response;
+    }).catch(() => caches.match(event.request)) : caches.match(event.request).then((cached) => {
       const network = fetch(event.request).then((response) => {
         if (response && (response.ok || response.type === 'opaque')) {
           const copy = response.clone();
@@ -38,6 +45,6 @@ self.addEventListener('fetch', (event) => {
         return response;
       }).catch(() => cached);
       return cached || network;
-    })
+    }))
   );
 });

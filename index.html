@@ -1273,7 +1273,9 @@
             // baseline visible while the live request is in progress.
             fetchLiveRates();
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+                navigator.serviceWorker.register('./sw.js', { scope: './' })
+                    .then((registration) => registration.update())
+                    .catch(() => {});
             }
         };
     </script>
