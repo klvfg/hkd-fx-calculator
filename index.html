@@ -927,6 +927,10 @@
 
         function rememberCursor(box, input) {
             if (state.activeBox !== box || document.activeElement !== input) return;
+            // In expression mode the input displays the evaluated result (for
+            // example "= 246"), not the editable raw expression. Never map
+            // that result text back into the raw-expression cursor position.
+            if (evaluateMathExpression(state.rawExpr).isExpr) return;
             state.selectionStart = rawIndexFromDisplay(input.value, input.selectionStart ?? input.value.length);
             state.selectionEnd = rawIndexFromDisplay(input.value, input.selectionEnd ?? input.value.length);
         }
