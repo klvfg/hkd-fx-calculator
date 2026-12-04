@@ -937,15 +937,20 @@
         }
 
         function restoreCursor(input) {
-            if (document.activeElement !== input || state.activeBox === '') return;
-            const evalRes = evaluateMathExpression(state.rawExpr);
-            if (evalRes.isExpr) {
-                input.setSelectionRange(input.value.length, input.value.length);
-                return;
-            }
-            const start = displayIndexFromRaw(state.rawExpr, state.selectionStart);
-            const end = displayIndexFromRaw(state.rawExpr, state.selectionEnd);
-            input.setSelectionRange(start, end);
+            if (!input || state.activeBox === '') return;
+            const apply = () => {
+                input.focus({ preventScroll: true });
+                const evalRes = evaluateMathExpression(state.rawExpr);
+                if (evalRes.isExpr) {
+                    input.setSelectionRange(input.value.length, input.value.length);
+                    return;
+                }
+                const start = displayIndexFromRaw(state.rawExpr, state.selectionStart);
+                const end = displayIndexFromRaw(state.rawExpr, state.selectionEnd);
+                input.setSelectionRange(start, end);
+            };
+            apply();
+            setTimeout(apply, 0);
         }
 
         function handleDirectInput(box, input) {
@@ -977,6 +982,15 @@
         }
 
         function pressDigit(digit) {
+            const expr = state.rawExpr;
+            const start = state.selectionStart ?? expr.length;
+            const end = state.selectionEnd ?? start;
+            if (expr === '0' && (start === 0 || start === 1 || (start === 0 && end === 1))) {
+                state.rawExpr = digit === '00' ? '0' : digit;
+                state.selectionStart = state.selectionEnd = state.rawExpr.length;
+                render();
+                return;
+            }
             const next = replaceSelection(digit);
             if (next === null) return;
             state.rawExpr = next;
