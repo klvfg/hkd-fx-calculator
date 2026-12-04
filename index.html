@@ -179,7 +179,9 @@
                             <span id="top-symbol" class="text-base font-semibold text-slate-400 select-none">HK$</span>
                             <div class="w-full text-right overflow-hidden">
                                 <div id="top-expr-line" class="hidden font-mono text-[11px] font-medium text-indigo-600/85 truncate"></div>
-                                <input id="top-input" type="text" inputmode="decimal" readonly
+                                <input id="top-input" type="text" inputmode="decimal"
+                                    onfocus="beginEdit('top', this)" oninput="handleDirectInput('top', this)"
+                                    onselect="rememberCursor('top', this)" onkeyup="rememberCursor('top', this)" onmouseup="rememberCursor('top', this)"
                                     value="1,000"
                                     aria-label="Top currency amount"
                                     class="w-full text-right font-mono text-3xl font-bold text-slate-900 bg-transparent focus:outline-none tracking-tight cursor-pointer leading-tight" />
@@ -223,7 +225,9 @@
                             <span id="bottom-symbol" class="text-base font-semibold text-slate-400 select-none">¥</span>
                             <div class="w-full text-right overflow-hidden">
                                 <div id="bottom-expr-line" class="hidden font-mono text-[11px] font-medium text-indigo-600/85 truncate"></div>
-                                <input id="bottom-input" type="text" inputmode="decimal" readonly
+                                <input id="bottom-input" type="text" inputmode="decimal"
+                                    onfocus="beginEdit('bottom', this)" oninput="handleDirectInput('bottom', this)"
+                                    onselect="rememberCursor('bottom', this)" onkeyup="rememberCursor('bottom', this)" onmouseup="rememberCursor('bottom', this)"
                                     value="20,520"
                                     aria-label="Bottom currency amount"
                                     class="w-full text-right font-mono text-3xl font-bold text-indigo-600 bg-transparent focus:outline-none tracking-tight cursor-pointer leading-tight" />
@@ -492,6 +496,8 @@
             isHkdOnTop: true,          // true: Top=HKD, Bottom=Target | false: Top=Target, Bottom=HKD
             activeBox: 'top',          // 'top' or 'bottom' (which box user is currently editing)
             rawExpr: '1000',           // Raw arithmetic expression or numeric string in active box
+            selectionStart: 4,         // Cursor/selection start in the raw expression
+            selectionEnd: 4,           // Cursor/selection end in the raw expression
             rates: { ...BASELINE_RATES_DEC_2_2026 },
             customOverrides: {},       // Tracks user-edited custom rates per currency
             rateSourceLabel: 'Rates as of Dec 2, 2026',
@@ -809,6 +815,7 @@
 
             renderCurrencyTabs();
             renderOverviewTable();
+            restoreCursor(state.activeBox === 'top' ? topInput : bottomInput);
         }
 
         function renderCurrencyTabs() {
@@ -892,6 +899,7 @@
             const rounded = Math.round(newNumeric * 100) / 100;
             state.rawExpr = rounded === 0 ? '0' : String(rounded);
             state.activeBox = box;
+            state.selectionStart = state.selectionEnd = state.rawExpr.length;
             render();
         }
 
@@ -902,89 +910,132 @@
             render();
         }
 
-        function pressDigit(digit) {
-            let expr = state.rawExpr;
-            if (expr.length >= 32) return;
+        function rawIndexFromDisplay(displayValue, displayIndex) {
+            const prefix = displayValue.slice(0, displayIndex);
+            return prefix
+                .replace(/,/g, '')
+                .replace(/\s/g, '')
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-')
+                .length;
+        }
 
-            if (expr === '0') {
-                if (digit === '0' || digit === '00') return;
-                state.rawExpr = digit;
-            } else if (/(?:^|[+\-*/(])0$/.test(expr)) {
-                if (digit === '0' || digit === '00') return;
-                state.rawExpr = expr.slice(0, -1) + digit;
-            } else {
-                state.rawExpr = expr + digit;
+        function displayIndexFromRaw(rawValue, rawIndex) {
+            return formatPrettyExpression(rawValue.slice(0, rawIndex)).length;
+        }
+
+        function rememberCursor(box, input) {
+            if (state.activeBox !== box || document.activeElement !== input) return;
+            state.selectionStart = rawIndexFromDisplay(input.value, input.selectionStart ?? input.value.length);
+            state.selectionEnd = rawIndexFromDisplay(input.value, input.selectionEnd ?? input.value.length);
+        }
+
+        function beginEdit(box, input) {
+            if (state.activeBox !== box) setActiveBox(box);
+            setTimeout(() => rememberCursor(box, input), 0);
+        }
+
+        function restoreCursor(input) {
+            if (document.activeElement !== input || state.activeBox === '') return;
+            const evalRes = evaluateMathExpression(state.rawExpr);
+            if (evalRes.isExpr) {
+                input.setSelectionRange(input.value.length, input.value.length);
+                return;
             }
+            const start = displayIndexFromRaw(state.rawExpr, state.selectionStart);
+            const end = displayIndexFromRaw(state.rawExpr, state.selectionEnd);
+            input.setSelectionRange(start, end);
+        }
+
+        function handleDirectInput(box, input) {
+            if (state.activeBox !== box) state.activeBox = box;
+            const start = rawIndexFromDisplay(input.value, input.selectionStart ?? input.value.length);
+            const end = rawIndexFromDisplay(input.value, input.selectionEnd ?? input.value.length);
+            const cleaned = input.value
+                .replace(/,/g, '')
+                .replace(/\s/g, '')
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-')
+                .replace(/[^0-9+\-*/().%]/g, '')
+                .slice(0, 32);
+            state.rawExpr = cleaned || '0';
+            state.selectionStart = Math.min(start, state.rawExpr.length);
+            state.selectionEnd = Math.min(end, state.rawExpr.length);
+            render();
+        }
+
+        function replaceSelection(text) {
+            const expr = state.rawExpr;
+            const start = Math.max(0, Math.min(state.selectionStart ?? expr.length, expr.length));
+            const end = Math.max(start, Math.min(state.selectionEnd ?? start, expr.length));
+            const next = expr.slice(0, start) + text + expr.slice(end);
+            if (next.length > 32) return null;
+            state.selectionStart = state.selectionEnd = start + text.length;
+            return next || '0';
+        }
+
+        function pressDigit(digit) {
+            const next = replaceSelection(digit);
+            if (next === null) return;
+            state.rawExpr = next;
             render();
         }
 
         function pressDecimal() {
             const expr = state.rawExpr;
-            if (expr.length >= 32) return;
-            const match = expr.match(/([0-9.]+)$/);
-            if (match) {
-                if (match[1].includes('.')) return;
-                state.rawExpr = expr + '.';
-            } else {
-                state.rawExpr = expr + '0.';
-            }
+            const start = state.selectionStart ?? expr.length;
+            const end = state.selectionEnd ?? start;
+            const before = expr.slice(0, start);
+            const after = expr.slice(end);
+            const currentNumber = (before.match(/[0-9.]+$/) || [''])[0] + (after.match(/^[0-9.]*/) || [''])[0];
+            if (currentNumber.includes('.')) return;
+            const next = replaceSelection(before.endsWith('.') || after.startsWith('.') ? '' : (before && /\d$/.test(before) ? '.' : '0.'));
+            if (next === null) return;
+            state.rawExpr = next;
             render();
         }
 
         function pressOperator(op) {
             let expr = state.rawExpr;
-            if (expr.length >= 32) return;
-
-            if (expr === '0' && op === '-') {
-                state.rawExpr = '-';
-                render();
-                return;
+            const start = state.selectionStart ?? expr.length;
+            const end = state.selectionEnd ?? start;
+            if (start === end && /[+\-*/]$/.test(expr.slice(0, start))) {
+                state.selectionStart = start - 1;
+                state.selectionEnd = start;
             }
-
-            if (/[+\-*/]$/.test(expr)) {
-                if (expr.length >= 2 && expr[expr.length - 2] === '(' && op !== '-') return;
-                state.rawExpr = expr.slice(0, -1) + op;
-            } else if (expr.endsWith('(')) {
-                if (op === '-') state.rawExpr = expr + '-';
-            } else if (expr.endsWith('.')) {
-                state.rawExpr = expr.slice(0, -1) + op;
-            } else {
-                state.rawExpr = expr + op;
-            }
+            const next = replaceSelection(op);
+            if (next === null) return;
+            state.rawExpr = next;
             render();
         }
 
         function pressParen(paren) {
             let expr = state.rawExpr;
-            if (expr.length >= 32) return;
-
-            if (paren === '(') {
-                if (expr === '0') {
-                    state.rawExpr = '(';
-                } else if (expr.endsWith('.')) {
-                    state.rawExpr = expr.slice(0, -1) + '(';
-                } else {
-                    state.rawExpr = expr + '(';
-                }
-            } else {
+            const start = state.selectionStart ?? expr.length;
+            if (paren === ')') {
                 let openCount = 0;
                 for (const ch of expr) {
                     if (ch === '(') openCount++;
                     else if (ch === ')') openCount--;
                 }
                 if (openCount <= 0) return;
-                if (/[+\-*/(]$/.test(expr)) return;
-                if (expr.endsWith('.')) expr = expr.slice(0, -1);
-                state.rawExpr = expr + ')';
+                if (/[+\-*/(]$/.test(expr.slice(0, start))) return;
             }
+            const next = replaceSelection(paren);
+            if (next === null) return;
+            state.rawExpr = next;
             render();
         }
 
         function pressPercent() {
-            let expr = state.rawExpr;
-            if (expr.length >= 32) return;
-            if (/[\d)%]$/.test(expr)) {
-                state.rawExpr = expr + '%';
+            const expr = state.rawExpr;
+            const start = state.selectionStart ?? expr.length;
+            if (/[\d)%]$/.test(expr.slice(0, start))) {
+                const next = replaceSelection('%');
+                if (next === null) return;
+                state.rawExpr = next;
                 render();
             }
         }
@@ -1001,17 +1052,21 @@
         }
 
         function pressBackspace() {
-            if (state.rawExpr.length <= 1) {
-                state.rawExpr = '0';
-            } else {
-                state.rawExpr = state.rawExpr.slice(0, -1);
-                if (state.rawExpr === '' || state.rawExpr === '-') state.rawExpr = '0';
-            }
+            const expr = state.rawExpr;
+            let start = state.selectionStart ?? expr.length;
+            let end = state.selectionEnd ?? start;
+            if (start === end && start > 0) start -= 1;
+            state.selectionStart = start;
+            state.selectionEnd = end;
+            const next = replaceSelection('');
+            state.rawExpr = !next || next === '-' ? '0' : next;
+            state.selectionStart = state.selectionEnd = Math.min(start, state.rawExpr.length);
             render();
         }
 
         function pressClear() {
             state.rawExpr = '0';
+            state.selectionStart = state.selectionEnd = 1;
             render();
         }
 
